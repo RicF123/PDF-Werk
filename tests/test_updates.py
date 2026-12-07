@@ -5,8 +5,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from update_core import (LATEST_URL, RELEASES_URL, MAX_INSTALLER_BYTES,
-                         parse_release, parse_checksum, verify_download, version_tuple)
+from update_core import (LATEST_URL, MANIFEST_URL, RELEASES_URL, MAX_INSTALLER_BYTES,
+                         parse_release, parse_manifest, parse_checksum, verify_download, version_tuple)
 
 
 def release_data(version="1.4.0", payload=b"MZinstaller"):
@@ -17,7 +17,28 @@ def release_data(version="1.4.0", payload=b"MZinstaller"):
                        {"name": "SHA256SUMS.txt", "browser_download_url": base + "SHA256SUMS.txt", "size": 200}]}
 
 
+def manifest_data(payload=b'MZinstaller', expected=None):
+    release = release_data(payload=payload)
+    installer = release['assets'][0]
+    return {'schema_version': 1, 'version': '1.4.0',
+            'installer': {'name': installer['name'], 'url': installer['browser_download_url'],
+                          'size': len(payload), 'sha256': hashlib.sha256(payload if expected is None else expected).hexdigest()},
+            'checksums_url': release['assets'][1]['browser_download_url']}
+
+
 class ReleaseTests(unittest.TestCase):
+    def test_manifest_validation_uses_same_origin_and_checksum_rules(self):
+        data = manifest_data(); release = parse_manifest(data)
+        self.assertEqual(release.sha256, hashlib.sha256(b'MZinstaller').hexdigest())
+        self.assertIsNone(parse_manifest(data, current='1.4.0'))
+        for key, value in [('url', 'https://evil.example/installer.exe'), ('sha256', 'bad'), ('size', MAX_INSTALLER_BYTES + 1)]:
+            data = manifest_data(); data['installer'][key] = value
+            with self.assertRaises(ValueError): parse_manifest(data)
+        data = manifest_data(); data['checksums_url'] = 'https://evil.example/sums'
+        with self.assertRaises(ValueError): parse_manifest(data)
+        for value in (True, 2, '1'):
+            data = manifest_data(); data['schema_version'] = value
+            with self.assertRaises(ValueError): parse_manifest(data)
     def test_numeric_version_order_and_no_downgrades(self):
         self.assertGreater(version_tuple("1.10.0"), version_tuple("1.9.9"))
         for value in ("1.3.0", "1.2.9"):
@@ -73,13 +94,13 @@ import updater
 class Reply(QObject):
     readyRead = Signal()
     finished = Signal()
-    def __init__(self, data, status):
-        super().__init__(); self.data = data; self.status = status; self.aborted = False
+    def __init__(self, data, status, error_code=QNetworkReply.NoError):
+        super().__init__(); self.data = data; self.status = status; self.aborted = False; self.error_code = error_code
     def readAll(self):
         data, self.data = self.data, b""
         return QByteArray(data)
     def attribute(self, _): return self.status
-    def error(self): return QNetworkReply.OperationCanceledError if self.aborted else QNetworkReply.NoError
+    def error(self): return QNetworkReply.OperationCanceledError if self.aborted else self.error_code
     def errorString(self): return "test HTTP response"
     def abort(self):
         if not self.aborted:
@@ -91,8 +112,7 @@ class Network:
     def __init__(self, responses): self.responses = responses; self.urls = []; self.replies = []
     def get(self, request):
         self.urls.append(request.url().toString())
-        data, status = self.responses.pop(0)
-        reply = Reply(data, status); self.replies.append(reply)
+        reply = Reply(*self.responses.pop(0)); self.replies.append(reply)
         def finish():
             if not reply.aborted:
                 reply.readyRead.emit()
@@ -131,10 +151,12 @@ class UpdaterTests(unittest.TestCase):
         data = release_data(payload=payload)
         digest = hashlib.sha256(payload if expected is None else expected).hexdigest()
         sums = f"{digest}  {data['assets'][0]['name']}\n".encode()
-        self.update.network = Network([(json.dumps(data).encode(), 200), (sums, 200), (payload, 200)])
+        self.update.network = Network([(json.dumps(manifest_data(payload, expected)).encode(), 200), (sums, 200), (payload, 200)])
     def test_verified_download_launches_helper_after_save_confirmation(self):
         self.prepare(); self.update.check(); self.pump()
         self.assertEqual(len(self.update.network.urls), 3)
+        self.assertEqual(self.update.network.urls[0], MANIFEST_URL)
+        self.assertTrue(all('api.github.com' not in url for url in self.update.network.urls))
         self.assertEqual(self.window.confirm_count, 1)
         self.assertTrue(self.window.closed)
         command = self.mocks[-1].call_args.args[0]
@@ -150,7 +172,7 @@ class UpdaterTests(unittest.TestCase):
         self.mocks[-1].assert_not_called(); self.assertFalse(self.window.closed)
         self.assertFalse(any(Path(self.folder.name).rglob("*.exe")))
     def test_cancelled_check_and_automatic_failures_are_quiet(self):
-        self.update.network = Network([(b"", 500)])
+        self.update.network = Network([(b"", 500), (b"", 500)])
         self.update.check(False); self.pump(); self.mocks[3].assert_not_called()
         self.update.network = Network([(b"", 200)])
         self.update.check(); self.update.cancel(); self.pump(); self.mocks[-1].assert_not_called()
@@ -162,10 +184,35 @@ class UpdaterTests(unittest.TestCase):
         self.mocks[-1].assert_not_called(); self.assertFalse(self.window.closed)
         self.assertFalse(any(Path(self.folder.name).rglob('*.part')))
     def test_no_releases_and_busy_requests(self):
-        self.update.network = Network([(b"{}", 404)])
+        self.update.network = Network([(b"{}", 404), (b"{}", 404)])
         self.update.check(); self.update.check(); self.pump()
-        self.assertEqual(len(self.update.network.urls), 1)
+        self.assertEqual(len(self.update.network.urls), 2)
         self.mocks[2].assert_called_once(); self.mocks[-1].assert_not_called()
+    def test_api_fallback_if_manifest_dns_fails(self):
+        self.prepare()
+        self.update.network.responses[0:1] = [(b'', None, QNetworkReply.HostNotFoundError), (json.dumps(release_data()).encode(), 200)]
+        self.update.check(); self.pump()
+        self.assertEqual(self.update.network.urls[:2], [MANIFEST_URL, LATEST_URL])
+        self.assertTrue(self.window.closed); self.mocks[-1].assert_called_once()
+    def test_invalid_manifest_falls_back_without_installing_bad_data(self):
+        self.prepare()
+        self.update.network.responses[0:1] = [(b'{bad json', 200), (json.dumps(release_data()).encode(), 200)]
+        self.update.check(); self.pump()
+        self.assertTrue(self.window.closed); self.mocks[-1].assert_called_once()
+    def test_both_hosts_unreachable_produce_actionable_error(self):
+        self.update.network = Network([(b'', None, QNetworkReply.HostNotFoundError)] * 2)
+        self.update.check(); self.pump()
+        self.mocks[-1].assert_not_called()
+        message = self.mocks[3].call_args.args[2]
+        self.assertIn('DNS', message); self.assertIn(RELEASES_URL + '/latest', message)
+        self.assertNotIn('HTTP –', message)
+    def test_manifest_checksum_mismatch_never_downloads_installer(self):
+        self.prepare()
+        bad = manifest_data(expected=b'something else')
+        self.update.network.responses[0] = (json.dumps(bad).encode(), 200)
+        self.update.check(); self.pump()
+        self.assertEqual(len(self.update.network.urls), 2)
+        self.mocks[-1].assert_not_called(); self.assertFalse(self.window.closed)
 
 
 if __name__ == "__main__": unittest.main()

@@ -11,11 +11,11 @@ import time
 
 from PySide6.QtCore import QObject, QSettings, QStandardPaths, QTimer, QUrl, Qt
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtNetwork import QNetworkAccessManager, QNetworkRequest, QNetworkReply
+from PySide6.QtNetwork import QNetworkAccessManager, QNetworkRequest, QNetworkReply, QNetworkProxyFactory
 from PySide6.QtWidgets import QMessageBox, QProgressDialog
 
 from version import APP_VERSION
-from update_core import LATEST_URL, RELEASES_URL, parse_release, parse_checksum, resource_path
+from update_core import LATEST_URL, MANIFEST_URL, RELEASES_URL, parse_release, parse_manifest, parse_checksum, resource_path
 
 
 class Updater(QObject):
@@ -23,6 +23,7 @@ class Updater(QObject):
         super().__init__(window)
         self.window = window
         self.settings = QSettings()
+        QNetworkProxyFactory.setUseSystemConfiguration(True)
         self.network = QNetworkAccessManager(self)
         self.reply = None
         self.progress = None
@@ -59,7 +60,8 @@ class Updater(QObject):
         self.cancelled = False
         if manual:
             self.window.statusBar().showMessage("Suche nach Updates …")
-        self.request(LATEST_URL, 2 * 1024 * 1024, self.metadata_ready)
+        self.metadata_errors = []
+        self.request(MANIFEST_URL, 65536, self.manifest_ready)
 
     def request(self, url, limit, callback, download=False):
         request = QNetworkRequest(QUrl(url))
@@ -72,6 +74,7 @@ class Updater(QObject):
         self.problem = None
         self.downloading = download
         self.callback = callback
+        self.request_url = url
         self.reply = self.network.get(request)
         self.reply.readyRead.connect(self.read_data)
         self.reply.finished.connect(self.finished)
@@ -118,22 +121,41 @@ class Updater(QObject):
             self.cleanup()
             return
         if self.problem:
-            self.failed(self.problem)
+            self.request_failed(self.problem)
             return
         if status == 404 and self.callback == self.metadata_ready:
             if self.manual:
                 QMessageBox.information(self.window, "Updates", "Für dieses Projekt wurde noch kein Release veröffentlicht.")
             return
         if error != QNetworkReply.NoError or status != 200:
-            self.failed(f"Update konnte nicht geladen werden: {error_text} (HTTP {status or '–'}).")
+            if error == QNetworkReply.HostNotFoundError:
+                message = f"Die Adresse {QUrl(self.request_url).host()} konnte nicht aufgelöst werden. Bitte Internetverbindung, DNS oder Windows-Proxy prüfen."
+            else:
+                details = f' (HTTP {status})' if status else ''
+                message = f"Update konnte nicht geladen werden: {error_text}{details}."
+            self.request_failed(message)
             return
         try:
             self.callback(bytes(self.buffer))
         except (ValueError, OSError, UnicodeError, json.JSONDecodeError) as exc:
-            self.failed(str(exc))
+            self.request_failed(str(exc))
+
+    def request_failed(self, message):
+        if self.callback == self.manifest_ready:
+            self.metadata_errors.append(message)
+            self.request(LATEST_URL, 2 * 1024 * 1024, self.metadata_ready)
+            return
+        if self.callback == self.metadata_ready and self.metadata_errors:
+            message = 'Beide Update-Adressen sind derzeit nicht nutzbar.\n\n' + self.metadata_errors[0] + '\n' + message
+        self.failed(message)
+
+    def manifest_ready(self, data):
+        self.offer_release(parse_manifest(json.loads(data)))
 
     def metadata_ready(self, data):
-        release = parse_release(json.loads(data))
+        self.offer_release(parse_release(json.loads(data)))
+
+    def offer_release(self, release):
         self.settings.setValue("updates/last_success", int(time.time()))
         if release is None:
             if self.manual:
@@ -149,6 +171,8 @@ class Updater(QObject):
 
     def checksum_ready(self, data):
         self.expected_hash = parse_checksum(data.decode("utf-8"), self.release.installer_name)
+        if self.release.sha256 is not None and self.expected_hash != self.release.sha256:
+            raise ValueError('Updatekatalog und Release-Prüfsumme stimmen nicht überein. Das Update wird nicht gestartet.')
         cache = QStandardPaths.writableLocation(QStandardPaths.CacheLocation)
         if not cache:
             raise OSError("Kein Download-Verzeichnis verfügbar.")
@@ -222,5 +246,5 @@ class Updater(QObject):
     def failed(self, message):
         self.cleanup()
         if self.manual:
-            QMessageBox.warning(self.window, "Update nicht möglich", message)
+            QMessageBox.warning(self.window, "Update nicht möglich", message + f'\n\nAlternativ die aktuelle Version im Browser herunterladen:\n{RELEASES_URL}/latest')
         self.window.statusBar().showMessage("Updateprüfung konnte nicht abgeschlossen werden.", 8000)

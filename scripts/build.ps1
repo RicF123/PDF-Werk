@@ -24,3 +24,7 @@ $checksums = foreach ($file in $files) {
     "$hash  $(Split-Path -Leaf $file)"
 }
 [IO.File]::WriteAllLines((Join-Path $PWD 'release/SHA256SUMS.txt'), $checksums, [Text.UTF8Encoding]::new($false))
+if (-not $SkipInstaller) {
+    & python scripts/write-update-manifest.py
+    if ($LASTEXITCODE -ne 0) { throw 'Updatekatalog konnte nicht erstellt werden.' }
+}

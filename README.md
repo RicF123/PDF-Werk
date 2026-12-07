@@ -14,6 +14,12 @@ Das portable ZIP funktioniert weiterhin ohne Installation. Wer die Updatefunktio
 
 **Die früheren Versionen bis 1.2 enthalten noch keinen Updater. Version 1.3.0 muss einmal von Hand installiert werden.** Weitere Updates laufen dann über die App. Die Installer sind derzeit nicht codesigniert; SHA-256 schützt die Downloadintegrität, die Vertrauensquelle bleibt dieses GitHub-Repository.
 
+## Erreichbarkeit der Updates
+
+Ab Version 1.3.2 lädt die App zuerst `https://github.com/RicF123/PDF-Werk/releases/latest/download/update.json`. Der Updatekatalog enthält die Version, die feste GitHub-Adresse des Installers, dessen Größe und SHA-256-Prüfsumme. Die Prüfsumme muss zusätzlich mit `SHA256SUMS.txt` übereinstimmen. `api.github.com` wird nur noch als Ausweichweg für ältere Releases oder einen nicht erreichbaren Katalog benötigt. Die Windows-Proxy-Einstellungen werden berücksichtigt.
+
+Wenn ein Hostname nicht aufgelöst werden kann, ist noch keine HTTP-Verbindung zustande gekommen. Die App zeigt dazu einen DNS-/Verbindungshinweis und einen direkten Browser-Link an; **Mehr → Downloads im Browser öffnen** ist jederzeit verfügbar. Bei einer vollständig gesperrten Internetverbindung muss die Netzwerkfreigabe bzw. DNS-/Proxy-Konfiguration außerhalb der App geklärt werden. Version 1.3.2 einmal manuell installieren, wenn der Updater der alten Ausgabe wegen der API-Adresse scheitert.
+
 ## Neue Version veröffentlichen
 
 1. `APP_VERSION` in `version.py` erhöhen, z. B. von `1.3.0` auf `1.3.1` (drei Zahlen, ohne `v`).
@@ -25,6 +31,7 @@ Jedes Release enthält:
 - `PDF-Werk-Setup-1.3.1.exe` für Installation und App-Updates
 - `PDF-Werk-Portable-1.3.1-win-x64.zip`
 - `SHA256SUMS.txt`
+- `update.json` als API-unabhängiger Updatekatalog (ab 1.3.2)
 
 Bestehende Releases werden nicht überschrieben. Änderungen ohne Versionssprung werden gebaut und getestet, erzeugen aber kein neues Release. Pull Requests werden ebenfalls geprüft und veröffentlichen nichts. Ein manueller Lauf über **Actions → Windows build and release → Run workflow** auf `main` ist möglich. Alternativ kann ein passender `vX.Y.Z`-Tag gepusht werden; Tag und App-Version müssen übereinstimmen. Das Repository benötigt aktivierte GitHub Actions. Der Workflow nutzt ausschließlich den automatisch bereitgestellten `GITHUB_TOKEN` mit `contents: write` im Veröffentlichungsjob; es sind keine eigenen Secrets nötig.
 

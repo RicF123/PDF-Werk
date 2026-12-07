@@ -1,7 +1,7 @@
 import os, sys, tempfile, functools, math
 from collections import OrderedDict
-from PySide6.QtCore import Qt, QRectF, QSize, QPointF, QTimer
-from PySide6.QtGui import QAction, QImage, QPixmap, QPainter, QColor, QPen, QFont, QFontDatabase, QIcon
+from PySide6.QtCore import Qt, QRectF, QSize, QPointF, QTimer, QUrl
+from PySide6.QtGui import QAction, QImage, QPixmap, QPainter, QColor, QPen, QFont, QFontDatabase, QIcon, QDesktopServices
 from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QFileDialog,QMessageBox,QInputDialog,QScrollArea,QListWidget,QSplitter,QToolBar,QComboBox,QSpinBox,QLineEdit,QAbstractItemView,QMenu,QToolButton,QSizePolicy)
 from PySide6.QtPrintSupport import QPrinter,QPrintDialog
 import pymupdf as pdf
@@ -130,6 +130,7 @@ class Window(QMainWindow):
             if key:action.setShortcut(key);self.addAction(action)
         menu.addSeparator()
         menu.addAction('Nach Updates suchen …',lambda:self.updater.check(True))
+        menu.addAction('Downloads im Browser öffnen',lambda:QDesktopServices.openUrl(QUrl('https://github.com/RicF123/PDF-Werk/releases/latest')))
         automatic=menu.addAction('Automatisch nach Updates suchen');automatic.setCheckable(True);automatic.setChecked(self.updater.automatic_enabled());automatic.toggled.connect(self.updater.set_automatic)
         menu.addAction('Über PDF-Werk',lambda:QMessageBox.information(self,'PDF-Werk',f'PDF-Werk {APP_VERSION}\n\nUpdates: github.com/RicF123/PDF-Werk/releases'))
         more=QToolButton();more.setText('Mehr');more.setMenu(menu);more.setPopupMode(QToolButton.InstantPopup);bar.addWidget(more)
