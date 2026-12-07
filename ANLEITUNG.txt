@@ -1,0 +1,67 @@
+PDF-WERK 1.3.0 - Windows x64
+
+UPDATES
+Unter Mehr: Nach Updates suchen; automatische Prüfung ein-/ausschalten.
+Beim Start wird höchstens einmal täglich nach einer neueren stabilen
+GitHub-Version gesucht. Downloads werden mit SHA-256 geprüft.
+Vor der Installation offene Änderungen speichern. Der Installer wartet
+auf das Ende der App und startet die aktualisierte Version anschließend.
+Portable Nutzer wechseln beim Update zur regulären Installation.
+Alte portable Ordner bleiben erhalten; danach die neue Verknüpfung nutzen.
+
+START
+Den ZIP-Ordner vollständig entpacken. Im Unterordner PDF-Werkstatt die
+PDF-Werkstatt.exe doppelt anklicken. Den Ordner _internal daneben behalten.
+Python muss für die fertige Anwendung nicht installiert sein.
+
+ANZEIGE
+Die PDF-Vorschau berücksichtigt automatisch die Windows-Skalierung.
+Zusätzliche Abtastung und Kantenglättung verbessern die Darstellung.
+Auch beim Monitorwechsel wird die Pixeldichte neu berücksichtigt.
+Es werden nur sichtbare Ausschnitte gerendert (Bildcache bis 64 MiB).
+Die Originalauflösung eingebetteter Scan-Bilder bleibt unverändert.
+
+BEDIENUNG
+- Öffnen / Strg+O: PDF laden; alternativ PDF auf das Fenster ziehen.
+- Speichern / Strg+S, Speichern unter / Strg+Umschalt+S.
+- Drucken / Strg+P: Windows-Druckdialog mit Seitenbereich.
+- Fortlaufend mit Mausrad oder Scrollleiste durch alle Seiten scrollen.
+- Links: Seite auswählen, löschen oder leere Seite einfügen.
+  Die Seitenauswahl folgt beim Scrollen automatisch mit.
+- Zusammenfügen: ausgewählte PDFs an das offene Dokument anhängen.
+
+- Extrahieren: Seitenbereiche wie 1-3,5 in eine neue PDF speichern.
+- Schmale Kopfzeile: Zoom und Breite anpassen.
+- Menü Mehr: Neu, Speichern unter, Drehen, Export und Formularfelder.
+- Textsuche: Suchbegriff eingeben, Enter. Weiter springt zur nächsten
+  Seite mit Treffern; alle Treffer auf dieser Seite werden angezeigt.
+- Bearbeitungsmodus oben wählen. Text oder Notiz per Klick platzieren.
+  Bei Ersetzen, Markieren, Schwärzen und Bild einen Bereich ziehen.
+- Text ersetzen entfernt Text im gewählten Bereich und setzt neuen Text
+  mit der gewählten Schriftgröße ein. Text muss in den Bereich passen.
+- Schwärzen entfernt Inhalte im ausgewählten Bereich beim Anwenden.
+  Rückgängig bleibt innerhalb der Sitzung möglich (bis zu 15 Schritte).
+- Formularfelder: Textfelder und Kontrollkästchen der aktuellen Seite.
+- PNG-Export der aktuellen Seite und Text-Export des gesamten Dokuments.
+
+UMFANG DIESER VERSION
+Lokale Verarbeitung ohne Uploads. Keine OCR für gescannte Dokumente,
+keine automatische Absatz-Neugestaltung, keine digitalen Signaturen.
+Text einfügen/ersetzen nutzt eine PDF-Standardschrift für lateinische
+Zeichen; ursprüngliche Schriften werden beim Ersetzen nicht übernommen.
+Bereichsmarkierungen sind rechteckig. Druck erfolgt als gerenderte Seiten.
+Ein physischer Drucker wurde hier nicht getestet; der Druckpfad wurde
+mit dem PDF-Ausgabedrucker geprüft. Bestehende Signaturen können durch
+Änderungen ungültig werden. Die EXE ist nicht digital signiert.
+
+QUELLCODE UND BUILD
+app.py enthält den vollständigen Anwendungscode. requirements.txt und
+build.cmd ermöglichen den Neubau mit Python 3.12 x64 unter Windows.
+Die Anwendung wird unter GNU AGPL Version 3 bereitgestellt. Die
+unveränderten Drittanbieter-Lizenzen befinden sich im Ordner Lizenzen.
+PyMuPDF: https://github.com/pymupdf/PyMuPDF
+PySide6/Qt: https://code.qt.io/pyside/pyside-setup.git
+Python: https://www.python.org/
+
+
+
