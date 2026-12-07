@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
 $version = (& python -c "from version import APP_VERSION; from update_core import version_tuple; version_tuple(APP_VERSION); print(APP_VERSION)").Trim()
 if ($LASTEXITCODE -ne 0) { throw 'Ungültige Versionsnummer.' }
-& python -m PyInstaller --noconfirm --clean --windowed --name PDF-Werk --add-data 'apply_update.ps1;.' --exclude-module pandas --exclude-module numpy --exclude-module matplotlib --exclude-module scipy --exclude-module IPython --exclude-module openpyxl --exclude-module sympy app.py
+& python -m PyInstaller --noconfirm --clean --windowed --name PDF-Werk --icon assets/app-icon.ico --add-data 'assets;assets' --add-data 'apply_update.ps1;.' --exclude-module pandas --exclude-module numpy --exclude-module matplotlib --exclude-module scipy --exclude-module IPython --exclude-module openpyxl --exclude-module sympy app.py
 if ($LASTEXITCODE -ne 0) { throw 'PyInstaller-Build fehlgeschlagen.' }
 Copy-Item LICENSE.txt, ANLEITUNG.txt -Destination dist/PDF-Werk
 Copy-Item Lizenzen -Destination dist/PDF-Werk -Recurse -Force

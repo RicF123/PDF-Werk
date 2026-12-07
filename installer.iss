@@ -25,6 +25,7 @@ OutputBaseFilename=PDF-Werk-Setup-{#MyVersion}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=assets\app-icon.ico
 LicenseFile=LICENSE.txt
 
 [Languages]
@@ -34,8 +35,8 @@ Name: "german"; MessagesFile: "compiler:Languages\German.isl"
 Source: "dist\PDF-Werk\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\PDF-Werk"; Filename: "{app}\PDF-Werk.exe"
-Name: "{autodesktop}\PDF-Werk"; Filename: "{app}\PDF-Werk.exe"
+Name: "{autoprograms}\PDF-Werk"; Filename: "{app}\PDF-Werk.exe"; AppUserModelID: "RicF123.PDFWerk"
+Name: "{autodesktop}\PDF-Werk"; Filename: "{app}\PDF-Werk.exe"; AppUserModelID: "RicF123.PDFWerk"
 
 [Run]
 Filename: "{app}\PDF-Werk.exe"; Description: "PDF-Werk starten"; Flags: nowait postinstall skipifsilent; Check: NotUpdate

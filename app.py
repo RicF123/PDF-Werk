@@ -1,12 +1,13 @@
 import os, sys, tempfile, functools, math
 from collections import OrderedDict
 from PySide6.QtCore import Qt, QRectF, QSize, QPointF, QTimer
-from PySide6.QtGui import QAction, QImage, QPixmap, QPainter, QColor, QPen, QFont, QFontDatabase
+from PySide6.QtGui import QAction, QImage, QPixmap, QPainter, QColor, QPen, QFont, QFontDatabase, QIcon
 from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QFileDialog,QMessageBox,QInputDialog,QScrollArea,QListWidget,QSplitter,QToolBar,QComboBox,QSpinBox,QLineEdit,QAbstractItemView,QMenu,QToolButton,QSizePolicy)
 from PySide6.QtPrintSupport import QPrinter,QPrintDialog
 import pymupdf as pdf
 from version import APP_VERSION
 from updater import Updater
+from update_core import resource_path
 
 def guarded(fn):
     @functools.wraps(fn)
@@ -110,6 +111,7 @@ class Window(QMainWindow):
     def __init__(self):
         super().__init__(); self.doc=None; self.path=''; self.index=0; self.zoom=1.25; self.dirty=False; self.history=[]; self.future=[]
         self.setWindowTitle('PDF Werkstatt'); self.resize(1280,900); self.setAcceptDrops(True)
+        self.setWindowIcon(QIcon(str(resource_path('assets/app-icon.ico'))))
         self.tools=QToolBar('Datei'); self.tools.setMovable(False);self.tools.setFixedHeight(40); self.addToolBar(self.tools)
         for title,method,key in [('Öffnen',self.open_file,'Ctrl+O'),('Speichern',self.save,'Ctrl+S'),('Drucken',self.print_doc,'Ctrl+P'),('Zurück',self.undo,'Ctrl+Z'),('Wiederholen',self.redo,'Ctrl+Y')]:
             act=QAction(title,self); act.triggered.connect(lambda checked=False,m=method:m()); act.setShortcut(key); self.tools.addAction(act)
@@ -361,9 +363,11 @@ def main():
     QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app=QApplication(sys.argv)
     app.setOrganizationName('RicF123');app.setApplicationName('PDF-Werk');app.setApplicationVersion(APP_VERSION)
+    app.setWindowIcon(QIcon(str(resource_path('assets/app-icon.ico'))))
     if sys.platform=='win32':
         import ctypes
         from ctypes import wintypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('RicF123.PDFWerk')
         kernel=ctypes.WinDLL('kernel32',use_last_error=True)
         kernel.CreateMutexW.argtypes=[ctypes.c_void_p,wintypes.BOOL,wintypes.LPCWSTR];kernel.CreateMutexW.restype=wintypes.HANDLE
         app._installer_mutex=kernel.CreateMutexW(None,False,'PDFWerk.App')
